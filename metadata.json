@@ -1,0 +1,5 @@
+{
+  "name": "Magictor agent ",
+  "description": "An intelligent writing assistant that transforms raw inputs (Text, URL, YouTube, PDF) into tailored trending posts or deep analytical articles.",
+  "requestFramePermissions": []
+}

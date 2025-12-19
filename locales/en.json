@@ -1,0 +1,59 @@
+{
+    "sidebar": {
+        "home": "Home",
+        "recents": "Recents",
+        "templates": "Templates",
+        "settings": "Settings",
+        "language": "Language",
+        "theme": "Theme",
+        "light": "Light",
+        "dark": "Dark"
+    },
+    "home": {
+        "welcome": "Welcome Home",
+        "subtitle": "Your dashboard for content magic.",
+        "start_creating": "Start Creating"
+    },
+    "recents": {
+        "title": "Recent Content",
+        "subtitle": "Your history will appear here."
+    },
+    "steps": {
+        "input": "Input",
+        "topics": "Topics",
+        "result": "Result"
+    },
+    "input": {
+        "topic_label": "What do you want to write about?",
+        "topic_placeholder": "e.g., The future of AI agents in 2025...",
+        "source_label": "Or add source materials (Optional)",
+        "add_url": "Add URL",
+        "add_pdf": "Upload PDF",
+        "type_label": "Article Type",
+        "platform_label": "Platform",
+        "next_button": "Generate Ideas",
+        "analyzing": "Analyzing Sources...",
+        "types": {
+            "trending": "Trending & Viral",
+            "deep_analysis": "Deep Analysis"
+        }
+    },
+    "topics": {
+        "title": "Choose an Angle",
+        "subtitle": "We found these potential directions based on your input.",
+        "regenerate": "Regenerate Ideas",
+        "back": "Back",
+        "next": "Write Article"
+    },
+    "result": {
+        "generating": "Generating Fresh Ideas...",
+        "writing": "Writing your article...",
+        "reset": "Start Over",
+        "copy": "Copy to Clipboard",
+        "copied": "Copied!",
+        "variations_title": "Short Variations",
+        "generate_shorts": "Generate Short Posts",
+        "carousel_title": "Carousel Slides",
+        "generate_carousel": "Generate Carousel"
+    }
+}
