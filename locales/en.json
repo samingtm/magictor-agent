@@ -34,8 +34,8 @@
         "next_button": "Generate Ideas",
         "analyzing": "Analyzing Sources...",
         "types": {
-            "trending": "Trending & Viral",
-            "deep_analysis": "Deep Analysis"
+            "trending": "Trending",
+            "deep_analysis": "Deep analysis"
         }
     },
     "topics": {

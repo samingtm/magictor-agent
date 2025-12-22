@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { Copy, RotateCcw, Check, ArrowLeft, Edit2, Eye, Layout, FileText, Zap } from 'lucide-react';
-import { CarouselData } from '../types';
+import { CarouselData, Platform } from '../types';
 import CarouselPreview from './CarouselPreview';
 import { useTranslation } from 'react-i18next';
 
@@ -15,6 +15,7 @@ interface StepArticleProps {
   isGeneratingExtra: boolean;
   onGenerateShortPosts: () => void;
   onGenerateCarousel: () => void;
+  platform: Platform;
 }
 
 type ViewMode = 'ARTICLE' | 'CAROUSEL';
@@ -28,7 +29,8 @@ const StepArticle: React.FC<StepArticleProps> = ({
   carouselData,
   isGeneratingExtra,
   onGenerateShortPosts,
-  onGenerateCarousel
+  onGenerateCarousel,
+  platform
 }) => {
   const { t } = useTranslation();
   const [viewMode, setViewMode] = useState<ViewMode>('ARTICLE');
@@ -88,12 +90,14 @@ const StepArticle: React.FC<StepArticleProps> = ({
           >
             <FileText size={16} /> Article
           </button>
-          <button
-            onClick={handleCarouselTabClick}
-            className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all ${viewMode === 'CAROUSEL' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
-          >
-            <Layout size={16} /> Carousel
-          </button>
+          {platform !== Platform.WECHAT && (
+            <button
+              onClick={handleCarouselTabClick}
+              className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all ${viewMode === 'CAROUSEL' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
+            >
+              <Layout size={16} /> Carousel
+            </button>
+          )}
         </div>
 
         <div className="flex gap-2">
@@ -124,12 +128,14 @@ const StepArticle: React.FC<StepArticleProps> = ({
                 >
                   Original
                 </button>
-                <button
-                  onClick={() => handleTextModeChange('SHORT')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition-all ${textMode === 'SHORT' ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}
-                >
-                  <Zap size={12} /> 3 Short Variations
-                </button>
+                {platform !== Platform.WECHAT && (
+                  <button
+                    onClick={() => handleTextModeChange('SHORT')}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition-all ${textMode === 'SHORT' ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}
+                  >
+                    <Zap size={12} /> 3 Short Variations
+                  </button>
+                )}
               </div>
 
               <div className="flex gap-2">
@@ -191,7 +197,35 @@ const StepArticle: React.FC<StepArticleProps> = ({
                     // Default View (Long article or loading)
                     <>
                       {localContent ? (
-                        <ReactMarkdown>{localContent}</ReactMarkdown>
+                        <ReactMarkdown
+                          components={{
+                            a: ({ node, ...props }) => {
+                              const isFootnote = props.children && typeof props.children === 'string' && /^\[\d+\]$/.test(props.children);
+                              if (isFootnote) {
+                                return (
+                                  <sup className="ml-0.5">
+                                    <a
+                                      {...props}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="text-brand-600 hover:text-brand-700 font-bold no-underline hover:underline transition-colors"
+                                    />
+                                  </sup>
+                                );
+                              }
+                              return (
+                                <a
+                                  {...props}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-brand-600 hover:text-brand-700 underline transition-colors"
+                                />
+                              );
+                            }
+                          }}
+                        >
+                          {localContent}
+                        </ReactMarkdown>
                       ) : (
                         <div className="py-20 text-center">
                           {isGenerating || isGeneratingExtra ? (

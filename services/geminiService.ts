@@ -101,29 +101,33 @@ const buildPromptParts = (sources: SourceItem[]) => {
   // Paid tier allows for larger context.
   const MAX_CHARS_PER_SOURCE = 50000;
 
-  sources.forEach(source => {
+  sources.forEach((source, index) => {
     if (!source.content || !source.content.trim()) return;
 
     let cleanContent = source.content;
+    const sourceId = index + 1;
 
     if (cleanContent.length > MAX_CHARS_PER_SOURCE) {
       cleanContent = cleanContent.substring(0, MAX_CHARS_PER_SOURCE) + "\n...[Content Truncated]...";
     }
 
+    const sourceLabel = `[Source #${sourceId}]`;
+    const sourceUrl = source.type === InputType.URL || source.type === InputType.YOUTUBE ? ` (URL: ${source.content})` : '';
+
     if (source.type === InputType.PDF) {
       parts.push({
-        text: `[Context from PDF Document: "${source.fileName}"]\n${cleanContent}`
+        text: `${sourceLabel} [Context from PDF Document: "${source.fileName}"]${sourceUrl}\n${cleanContent}`
       });
     } else if (source.type === InputType.YOUTUBE) {
       parts.push({
-        text: `[YouTube Video Source]: ${cleanContent}\n\nINSTRUCTION: This is a YouTube video URL. You MUST use the 'googleSearch' tool to find information about this video (transcript, summary, reviews). Do not say you cannot watch it. Synthesize the video content from search results.`
+        text: `${sourceLabel} [YouTube Video Source]: ${cleanContent}\n\nINSTRUCTION: This is a YouTube video URL. You MUST use the 'googleSearch' tool to find information about this video (transcript, summary, reviews). Do not say you cannot watch it. Synthesize the video content from search results.`
       });
       hasWebSource = true;
     } else if (source.type === InputType.URL) {
-      parts.push({ text: `[Source URL]: ${cleanContent}` });
+      parts.push({ text: `${sourceLabel} [Source URL]: ${cleanContent}` });
       hasWebSource = true;
     } else {
-      parts.push({ text: `[Source Text Data]:\n"${cleanContent}"` });
+      parts.push({ text: `${sourceLabel} [Source Text Data]:\n"${cleanContent}"` });
     }
   });
 
@@ -399,6 +403,13 @@ export const generateArticleStream = async (
       - Output ONLY the article content. 
       - Do NOT start with "Here is the article" or any other conversational text. 
       - Do NOT wrap the content in a markdown code block (triple backticks). Return raw markdown text.
+      
+      CITATIONS & FOOTNOTES RULE:
+      - Use numbered footnotes like [1], [2] in the body text whenever you reference information from the provided [Source #N] materials.
+      - **CRITICAL:** Each footnote in the body text MUST be a markdown hyperlink to the original source URL if available (e.g., [[1]](URL)).
+      - At the very end of the article, include a "### References" section.
+      - Each entry in the References section MUST be a markdown hyperlink if the source has a URL (e.g., [1. Source Title](URL)).
+      - If a source does not have a URL (like a PDF text snippet), just list its name or description.
   `;
 
   try {
@@ -463,7 +474,7 @@ export const generateArticleStream = async (
       }
 
       if (uniqueSources.size > 0) {
-        yield `\n\n### Referenced Sources\n${Array.from(uniqueSources).join('\n')} `;
+        yield `\n\n### Additional Online Research\n${Array.from(uniqueSources).join('\n')} `;
       }
     }
 

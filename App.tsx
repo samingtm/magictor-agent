@@ -130,6 +130,7 @@ const App: React.FC = () => {
                     isGeneratingExtra={isGeneratingExtra}
                     onGenerateShortPosts={handleGenerateShortPosts}
                     onGenerateCarousel={handleGenerateCarousel}
+                    platform={inputState.platform}
                   />
                 )}
               </>
