@@ -248,7 +248,7 @@ const StepInput: React.FC<StepInputProps> = ({ inputState, setInputState, onNext
                       {renderSourceIconOrThumbnail(source)}
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-gray-900 dark:text-white truncate pr-4">
-                          {source.type === InputType.PDF ? source.fileName : (source.type === InputType.TEXT ? 'Text Snippet' : source.content)}
+                          {source.type === InputType.PDF ? source.fileName : (source.type === InputType.TEXT ? t('input.text_snippet') : source.content)}
                         </p>
                         <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
                           {source.type === InputType.YOUTUBE ? 'YouTube Video' : (source.type === InputType.PDF ? 'PDF Document' : source.preview)}
@@ -383,7 +383,6 @@ const StepInput: React.FC<StepInputProps> = ({ inputState, setInputState, onNext
         <div className="space-y-3">
           <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest pl-1">{t('input.type_label')}</label>
           <div className="bg-gray-100 dark:bg-gray-700 p-1 rounded-xl flex relative">
-            {/* Sliding background could be implemented with framer-motion, but simple conditional rendering works for MVP */}
             <button
               onClick={() => setInputState(prev => ({ ...prev, articleType: ArticleType.TRENDING }))}
               className={`
@@ -411,7 +410,7 @@ const StepInput: React.FC<StepInputProps> = ({ inputState, setInputState, onNext
           </div>
           <p className="text-xs text-gray-400 pl-1">
             {inputState.articleType === ArticleType.TRENDING
-              ? "Short, punchy, viral-ready content optimized for engagement."
+              ? "Fast-paced, data-driven content with 量子位 style."
               : "Structured, insightful, and comprehensive deep dives."}
           </p>
         </div>

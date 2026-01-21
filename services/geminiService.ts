@@ -1,5 +1,5 @@
 import { GoogleGenAI, HarmCategory, HarmBlockThreshold } from "@google/genai";
-import { InputType, ArticleType, Topic, SourceItem, Platform, CarouselData } from "../types";
+import { InputType, ArticleType, Topic, SourceItem, Platform, CarouselData, RewriteStyle } from "../types";
 import * as pdfjsLib from 'pdfjs-dist';
 
 // Explicitly set the worker source for pdfjs-dist to work in the browser without a bundler
@@ -9,7 +9,8 @@ const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
 
 // Primary and Fallback models
 const PRIMARY_MODEL = "gemini-3-pro-preview";
-const FALLBACK_MODEL = "gemini-2.5-flash";
+const FALLBACK_MODEL = "gemini-3-flash-preview";
+const EDIT_MODEL = "gemini-3-pro-preview";
 
 const ai = new GoogleGenAI({ apiKey });
 
@@ -39,8 +40,9 @@ async function withRetry<T>(fn: () => Promise<T>, retries = 3, delay = 2000): Pr
       msg.includes('RESOURCE_EXHAUSTED');
 
     const isServerErr = status === 500 || status === 503;
+    const isNetworkError = msg.includes('Failed to fetch') || msg.includes('NetworkError');
 
-    if (retries > 0 && (isRateLimit || isServerErr)) {
+    if (retries > 0 && (isRateLimit || isServerErr || isNetworkError)) {
       // For Rate Limits, start with at least 4 seconds, doubling each time
       let nextDelay = delay;
       if (isRateLimit && nextDelay < 4000) {
@@ -111,12 +113,12 @@ const buildPromptParts = (sources: SourceItem[]) => {
       cleanContent = cleanContent.substring(0, MAX_CHARS_PER_SOURCE) + "\n...[Content Truncated]...";
     }
 
-    const sourceLabel = `[Source #${sourceId}]`;
+    const sourceLabel = `[Additional Material #${sourceId}]`;
     const sourceUrl = source.type === InputType.URL || source.type === InputType.YOUTUBE ? ` (URL: ${source.content})` : '';
 
     if (source.type === InputType.PDF) {
       parts.push({
-        text: `${sourceLabel} [Context from PDF Document: "${source.fileName}"]${sourceUrl}\n${cleanContent}`
+        text: `${sourceLabel} [File: "${source.fileName}"]${sourceUrl}\n${cleanContent}`
       });
     } else if (source.type === InputType.YOUTUBE) {
       parts.push({
@@ -127,7 +129,7 @@ const buildPromptParts = (sources: SourceItem[]) => {
       parts.push({ text: `${sourceLabel} [Source URL]: ${cleanContent}` });
       hasWebSource = true;
     } else {
-      parts.push({ text: `${sourceLabel} [Source Text Data]:\n"${cleanContent}"` });
+      parts.push({ text: `${sourceLabel} [Text Snippet]:\n"${cleanContent}"` });
     }
   });
 
@@ -228,8 +230,11 @@ const generateContentWithFallback = async (params: any) => {
       }
     });
   } catch (error: any) {
-    // If Primary Model is Not Found (404), try Fallback
-    if (error.status === 404 || error.code === 404 || (error.message && error.message.includes('404'))) {
+    // If Primary Model is Not Found (404) or failed to fetch (endpoint issue), try Fallback
+    const isModelError = error.status === 404 || error.code === 404 ||
+      (error.message && (error.message.includes('404') || error.message.includes('Failed to fetch')));
+
+    if (isModelError) {
       console.warn(`Model ${PRIMARY_MODEL} not found, falling back to ${FALLBACK_MODEL}`);
       return await ai.models.generateContent({
         ...params,
@@ -264,18 +269,24 @@ export const generateTopics = async (
         ROLE: Editorial Director for a top Chinese business blog (e.g., 晚点LatePost).
         GOAL: Create 6 deep, "Cognitive Upgrade" (认知升级) topics.
         REQUIREMENTS:
-        - Headlines: Intellectual, narrative, tension-filled. Avoid generic titles.
+        - **HEADLINE STYLE:** Intellectual but PUNCHY. 
+        - **Format:** Use "Main Title: Subtitle" or "Short Statement + Question".
+        - **Length:** STRICTLY under 25 Chinese characters. No long-winded academic titles.
+        - **Tone:** Calm, profound, but compelling. "The Hidden Truth behind X".
         - Language: Simplified Chinese (zh-CN).
       `;
     } else {
       styleInstruction = `
       ROLE: Editorial Director for a top-tier Chinese tech/business publication.
       GOAL: Generate 6 topics that offer "Cognitive Reframing" (认知重构).
-      **HEADLINE FORMULAS:**
-      1. **The "Reversal"**: "Foreigners/Market are shocked not by [A], but by [B]."
-      2. **The "Realization"**: "After watching [X], I finally understood why [Y]."
-      3. **The "Data Hook"**: "[Small Number] people, [Huge Number] impact."
-      **REQUIREMENTS:**
+      **HEADLINE FORMULAS (HIGH CTR):**
+      1. **The "Short & Shocking"**: "Why [Big Co] failed overnight." (Max 15 chars)
+      2. **The "Contrast"**: "[A] is dying, while [B] explodes."
+      3. **The "Inside Story"**: "The logic no one told you about [X]."
+      **CRITICAL REQUIREMENTS:**
+      - **Length:** STRICTLY under 22 Chinese characters. Short = Good.
+      - **Style:** Direct, Urgent, Curiosity-Inducing. 
+      - **Ban:** No "Analysis of...", "Report on...". Use active verbs.
       - **Language:** Simplified Chinese (zh-CN).
       `;
     }
@@ -289,13 +300,18 @@ export const generateTopics = async (
   }
 
   const userInstructionPart = userPrompt.trim()
-    ? `USER INSTRUCTION: The user has provided specific requirements: "${userPrompt}". You MUST base the topics on this.`
-    : `USER INSTRUCTION: Generate topics based on the analysis of the provided source materials.`;
+    ? `USER PROMPT: The user has provided specific instructions and core requirements: "${userPrompt}". 
+       You MUST prioritize these instructions. Use the [Additional Materials] provided below as supporting context and data source to fulfill this prompt.`
+    : `USER PROMPT: Analyze the provided [Additional Materials] and generate compelling topic ideas based on the findings.`;
 
   const contextPrompt = `
     ${styleInstruction}
     ${userInstructionPart}
     
+    INSTRUCTION FOR ANALYSIS:
+    1. Read the USER PROMPT carefully.
+    2. Synthesize information from all [Additional Materials] provided.
+    3. Generate 6 unique topics that satisfy the USER PROMPT using the data from the materials.
     CRITICAL OUTPUT INSTRUCTION:
     You must return strictly a JSON Array.
     
@@ -368,10 +384,18 @@ export const generateArticleStream = async (
     Article Type: ${articleType}
     Language: ${isWeChat ? 'Simplified Chinese (zh-CN)' : 'English'}
     
-      **RESEARCH & CREDIBILITY INSTRUCTIONS (MANDATORY):**
-      - **Active Research:** You MUST use 'googleSearch' to find real-time data, case studies, and contrary evidence.
-      - **Authority Sources:** Include quotes from top consultancies (Gartner, McKinsey, HBR), academic journals, or industry leaders.
-      - **Fact Checking:** Verify every claim. If a common belief is false, debunk it with data.
+      **OPENING HOOK (Important):**
+      - Start the article with one of the following:
+          1. **Data Citation:** A relevant statistic or metric.
+          2. **Counter-Intuitive Fact:** A statement that challenges conventional thinking.
+          3. **Thought-Provoking Question:** A question that engages the reader's curiosity.
+      - Goal: Engage the reader naturally within the opening paragraph.
+      - Tone: Professional and measured. Avoid sensationalism.
+
+      **RESEARCH & CREDIBILITY:**
+      - Use 'googleSearch' to find relevant data, case studies, and expert perspectives.
+      - Include credible sources: industry analysts, academic research, or established publications.
+      - Verify claims with evidence. Present alternative viewpoints when appropriate.
       
       Platform Rules:
       ${getPlatformFormattingRules(platform, articleType)}
@@ -379,37 +403,69 @@ export const generateArticleStream = async (
 
   const deepAnalysisPrompt = `
       MODE: DEEP RESEARCH & ANALYSIS
-      The user wants a comprehensive, authoritative piece that rivals top-tier journalism (e.g., The Economist, WSJ, 晚点LatePost).
+      The user wants a comprehensive, analytical piece with journalistic rigor.
       
-      CRITICAL INSTRUCTIONS:
-      1. **Multi-Perspective:** Do not just support the main argument. Explore counter-arguments, edge cases, and long-term implications.
-      2. **Data-Driven:** Every major point must be backed by a stat, a study, or a concrete example found via search.
-      3. **Depth over Width:** Focus on "Why" and "How," not just "What."
-      4. **Original Insight:** Synthesize the research into a novel framework or prediction. Do not just summarize.
+      KEY GUIDELINES:
+      1. **Multi-Perspective:** Present multiple viewpoints. Explore counter-arguments and nuances.
+      2. **Evidence-Based:** Support major claims with data, studies, or concrete examples.
+      3. **Depth over Width:** Focus on "Why" and "How," not just surface-level description.
+      4. **Original Analysis:** Synthesize information into meaningful insights. Avoid mere summarization.
+  `;
+
+  const hotTopicPrompt = `
+      MODE: TRENDING TOPIC ANALYSIS
+      The user needs concise, data-focused content for timely publishing.
+      
+      TARGET LENGTH: 800-1200 words
+      
+      WRITING STYLE:
+      1. **Concise Sentences:** Keep sentences clear and direct.
+      2. **Data Integration:** Include relevant numbers, percentages, and metrics.
+      3. **Efficient Pacing:** Get to the point without unnecessary elaboration.
+      4. **Strong Opening:** Lead with the most newsworthy element.
+      5. **Structured Format:** Use subheadings and lists for clarity.
+      
+      STRUCTURE:
+      - **Opening (1-2 paras):** Present the key development and its significance.
+      - **Context (2-3 paras):** Provide necessary background.
+      - **Analysis (3-4 paras):** Examine implications and broader context.
+      - **Conclusion (1 para):** Summarize key takeaways.
+      
+      TONE:
+      - Professional and informative
+      - Tech-literate audience (skip basic explanations)
+      - Favor concrete examples over generalizations
+      
+      Note: This is analytical journalism, not promotional content.
   `;
 
   const taskPrompt = `
-      Task: Write a full piece based on the topic below.
+      Task: Write a full piece based on the topic and user prompt below.
+      
+      USER PROMPT (Core Instructions): "${userPrompt}"
+      
+      SELECTED TOPIC:
       Headline: "${topic.headline}"
       Description: ${topic.description}
       Angle: ${topic.angle}
       
-      User Note: ${userPrompt}
-        ${articleType === ArticleType.DEEP_ANALYSIS ? deepAnalysisPrompt : ''}
+      ${articleType === ArticleType.DEEP_ANALYSIS ? deepAnalysisPrompt : ''}
+      ${articleType === ArticleType.TRENDING ? hotTopicPrompt : ''}
 
       Format: Clean Markdown.
       
       OUTPUT RULE: 
       - Output ONLY the article content. 
       - Do NOT start with "Here is the article" or any other conversational text. 
+      - Do NOT add the author of the article, e.g., "文 | 晚点 LatePost 观察员".
       - Do NOT wrap the content in a markdown code block (triple backticks). Return raw markdown text.
       
       CITATIONS & FOOTNOTES RULE:
-      - Use numbered footnotes like [1], [2] in the body text whenever you reference information from the provided [Source #N] materials.
+      - Use numbered footnotes like [1], [2] in the body text whenever you reference information from the provided [Additional Material #N] materials.
       - **CRITICAL:** Each footnote in the body text MUST be a markdown hyperlink to the original source URL if available (e.g., [[1]](URL)).
       - At the very end of the article, include a "### References" section.
-      - Each entry in the References section MUST be a markdown hyperlink if the source has a URL (e.g., [1. Source Title](URL)).
-      - If a source does not have a URL (like a PDF text snippet), just list its name or description.
+      - Each entry in the References section MUST be a markdown hyperlink if the material has a URL (e.g., [1. Source Title](URL)).
+      - If a material does not have a URL (like a PDF or text snippet), just list its name or description.
   `;
 
   try {
@@ -428,8 +484,9 @@ export const generateArticleStream = async (
           }
         });
       } catch (error: any) {
-        if (error.status === 404 || error.code === 404 || (error.message && error.message.includes('404'))) {
-          console.warn(`Stream Model ${PRIMARY_MODEL} not found, falling back to ${FALLBACK_MODEL} `);
+        if (error.status === 404 || error.code === 404 ||
+          (error.message && (error.message.includes('404') || error.message.includes('Failed to fetch')))) {
+          console.warn(`Stream Model ${PRIMARY_MODEL} not found or unreachable, falling back to ${FALLBACK_MODEL} `);
           return await ai.models.generateContentStream({
             model: FALLBACK_MODEL,
             contents: {
@@ -707,6 +764,202 @@ export const generateCarousel = async (
     return data;
   } catch (error) {
     console.error("Error generating carousel:", error);
+    throw error;
+  }
+};
+
+/**
+ * AI Editor: Edits the article based on a user prompt.
+ * Uses Gemini 3 Flash for fast, minor edits.
+ */
+export const editArticleWithAI = async (
+  currentContent: string,
+  editPrompt: string
+): Promise<string> => {
+  const prompt = `
+    ROLE: Expert Copy Editor.
+    TASK: Edit the provided article based on the SPECIFIC INSTRUCTIONS below.
+    
+    CURRENT ARTICLE:
+    """
+    ${currentContent}
+    """
+    
+    SPECIFIC INSTRUCTIONS:
+    "${editPrompt}"
+    
+    RULES:
+    1. Preserve the Markdown formatting.
+    2. Maintain any existing [n] or [1] style footnotes.
+    3. Return ONLY the edited article text. No conversational filler.
+    4. Provide the FULL updated article.
+  `;
+
+  try {
+    const response = await withRetry(async () => {
+      try {
+        return await ai.models.generateContent({
+          model: EDIT_MODEL,
+          contents: {
+            role: 'user',
+            parts: [{ text: prompt }]
+          },
+          config: {
+            safetySettings
+          }
+        });
+      } catch (error: any) {
+        if (error.status === 404 || error.code === 404 ||
+          (error.message && (error.message.includes('404') || error.message.includes('Failed to fetch')))) {
+          console.warn(`Edit Model ${EDIT_MODEL} not found or unreachable, falling back to ${FALLBACK_MODEL}`);
+          return await ai.models.generateContent({
+            model: FALLBACK_MODEL,
+            contents: {
+              role: 'user',
+              parts: [{ text: prompt }]
+            },
+            config: {
+              safetySettings
+            }
+          });
+        }
+        throw error;
+      }
+    });
+
+    let text = "";
+    if (response.candidates && response.candidates[0]) {
+      const candidate = response.candidates[0];
+      if (candidate.content && candidate.content.parts && candidate.content.parts[0].text) {
+        text = candidate.content.parts[0].text;
+      }
+    }
+
+    if (text) {
+      // Basic cleaning to ensure no triple backticks wrapper
+      return text.replace(/^```markdown\n/, '').replace(/^```\n/, '').replace(/\n```$/, '').trim();
+    }
+    throw new Error("AI failed to return edited content.");
+  } catch (error) {
+    console.error("Error editing article with AI:", error);
+    throw error;
+  }
+};
+
+/**
+ * Rewrites the article in a specific style.
+ */
+export const rewriteArticle = async (
+  currentContent: string,
+  style: RewriteStyle,
+  platform: Platform
+): Promise<string> => {
+  let stylePrompt = "";
+
+  switch (style) {
+    case RewriteStyle.LULU:
+      stylePrompt = `
+        STYLE: "Sharp Social Observer"
+        TONE: Insightful, slightly sardonic, direct.
+        PERSPECTIVE: Observational.
+        KEY ELEMENTS:
+        - Focus on human nature and social dynamics behind the topic.
+        - Use concise, direct sentences.
+        - Be thought-provoking without being inflammatory.
+        - Approach business/tech topics through a cultural lens.
+      `;
+      break;
+    case RewriteStyle.LENNY:
+      stylePrompt = `
+        STYLE: "Structured Product/Growth Consultant"
+        TONE: Friendly, practical, authoritative.
+        KEY ELEMENTS:
+        - Highly Structured: Use clear headings, bullet points, and bold text.
+        - Focus on "How-to", "Frameworks", and "Takeaways".
+        - Moderate use of emojis for readability (e.g., 💡, 🚀).
+        - Start with clear context.
+        - End with a summary or key insights.
+      `;
+      break;
+    case RewriteStyle.QBIT:
+      stylePrompt = `
+        STYLE: "Concise Tech News"
+        TONE: Direct, informative, efficient.
+        KEY ELEMENTS:
+        - Brevity: Short paragraphs, clear pacing.
+        - News-Forward: Lead with key developments.
+        - Data-Driven: Highlight important numbers and metrics.
+        - Structure: "What happened" → "Technical details" → "Implications".
+      `;
+      break;
+    case RewriteStyle.LATEPOST:
+      stylePrompt = `
+        STYLE: "Deep Narrative Business Journalism"
+        TONE: Calm, objective, profound, slightly literary.
+        KEY ELEMENTS:
+        - Depth: Focus on history, strategy, and the "Big Picture".
+        - Narrative: Connect distinct events into a cohesive story.
+        - Language: Elegant, precise, avoiding cheap hype.
+        - Perspective: Broad "God's eye view" mixed with specific details.
+      `;
+      break;
+      break;
+  }
+
+  const isWeChat = platform === Platform.WECHAT;
+  const languageInstruction = isWeChat
+    ? "LANGUAGE: Simplified Chinese (zh-CN). If the original text is Chinese, KEEP IT CHINESE. Do not translate to English."
+    : "LANGUAGE: Keep the same language as the original text.";
+
+  const prompt = `
+    ROLE: Expert Editor / Ghostwriter.
+    TASK: Rewrite the following article content completely.
+    
+    TARGET STYLE:
+    ${stylePrompt}
+    ${languageInstruction}
+
+    CRITICAL INSTRUCTION:
+    - **Keep the core arguments, facts, and conclusions exactly the same.**
+    - ONLY change the tone, structure, and expression style to match the TARGET STYLE.
+    - Do NOT mention the names of any real-world authors or publications (e.g., do not say "in the style of Lenny"). Just embody the style efficiently.
+    
+    ORIGINAL CONTENT:
+    """
+    ${currentContent}
+    """
+    
+    OUTPUT:
+    Return ONLY the rewritten article content in Markdown format.
+  `;
+
+  try {
+    const response = await withRetry(async () => {
+      return await ai.models.generateContent({
+        model: PRIMARY_MODEL, // Use Pro model for style rewriting
+        contents: {
+          role: 'user',
+          parts: [{ text: prompt }]
+        },
+        config: {
+          safetySettings
+        }
+      });
+    });
+
+    let text = "";
+    if (response.candidates && response.candidates[0]) {
+      const candidate = response.candidates[0];
+      if (candidate.content && candidate.content.parts && candidate.content.parts[0].text) {
+        text = candidate.content.parts[0].text;
+      }
+    }
+
+    if (text) return text;
+    throw new Error("Failed to rewrite article.");
+
+  } catch (error) {
+    console.error("Error rewriting article:", error);
     throw error;
   }
 }; 

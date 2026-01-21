@@ -18,6 +18,13 @@ export enum Platform {
   BLOG = 'BLOG'
 }
 
+export enum RewriteStyle {
+  LULU = 'LULU',
+  LENNY = 'LENNY',
+  QBIT = 'QBIT',
+  LATEPOST = 'LATEPOST'
+}
+
 export enum AppStep {
   INPUT = 0,
   TOPIC_SELECTION = 1,

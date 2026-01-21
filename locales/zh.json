@@ -24,11 +24,11 @@
         "result": "结果"
     },
     "input": {
-        "topic_label": "你想写什么？",
-        "topic_placeholder": "例如：2025年AI Agent的未来趋势...",
-        "source_label": "添加参考资料（可选）",
+        "topic_label": "用户提示词 (User Prompt)",
+        "topic_placeholder": "在此输入你的核心指令、主题或具体要求...",
+        "source_label": "辅助材料 (Additional Materials)",
         "add_url": "添加链接",
-        "add_pdf": "上传 PDF",
+        "add_pdf": "添加 PDF",
         "type_label": "文章类型",
         "platform_label": "发布平台",
         "next_button": "生成创意",
@@ -36,7 +36,8 @@
         "types": {
             "trending": "趋势爆款",
             "deep_analysis": "深度分析"
-        }
+        },
+        "text_snippet": "文本片段"
     },
     "topics": {
         "title": "选择一个角度",
@@ -54,6 +55,10 @@
         "variations_title": "短文案变体",
         "generate_shorts": "生成短文案",
         "carousel_title": "轮播图大纲",
-        "generate_carousel": "生成轮播图"
+        "generate_carousel": "生成轮播图",
+        "ai_edit_label": "AI 润色 / 修改",
+        "ai_edit_placeholder": "你希望我怎么修改？(例如：'语气更专业一点'，'增加一段关于成本的分析'，'缩短篇幅')",
+        "ai_edit_button": "确认修改",
+        "undo": "撤销上一步修改"
     }
 }
