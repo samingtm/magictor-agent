@@ -24,11 +24,11 @@
         "result": "Result"
     },
     "input": {
-        "topic_label": "What do you want to write about?",
-        "topic_placeholder": "e.g., The future of AI agents in 2025...",
-        "source_label": "Or add source materials (Optional)",
-        "add_url": "Add URL",
-        "add_pdf": "Upload PDF",
+        "topic_label": "User Prompt",
+        "topic_placeholder": "Enter your primary instructions, topic, or specific requirements here...",
+        "source_label": "Additional Materials (Optional context)",
+        "add_url": "Add Link",
+        "add_pdf": "Add PDF",
         "type_label": "Article Type",
         "platform_label": "Platform",
         "next_button": "Generate Ideas",
@@ -36,7 +36,8 @@
         "types": {
             "trending": "Trending",
             "deep_analysis": "Deep analysis"
-        }
+        },
+        "text_snippet": "Text Snippet"
     },
     "topics": {
         "title": "Choose an Angle",
@@ -54,6 +55,10 @@
         "variations_title": "Short Variations",
         "generate_shorts": "Generate Short Posts",
         "carousel_title": "Carousel Slides",
-        "generate_carousel": "Generate Carousel"
+        "generate_carousel": "Generate Carousel",
+        "ai_edit_label": "AI Refine",
+        "ai_edit_placeholder": "How should I improve this? (e.g., 'Make it more professional', 'Add a section about cost')",
+        "ai_edit_button": "Apply Changes",
+        "undo": "Undo AI Edit"
     }
 }

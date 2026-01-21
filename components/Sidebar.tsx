@@ -1,13 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { Home, Clock, LayoutTemplate, Settings, Sun, Moon, Languages } from 'lucide-react';
+import { Home, Clock, Settings, Sun, Moon, Languages, LogOut, User as UserIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Session } from '@supabase/supabase-js';
 
 interface SidebarProps {
     activeView: 'HOME' | 'APP' | 'RECENTS';
     onViewChange: (view: 'HOME' | 'APP' | 'RECENTS') => void;
+    session: Session | null;
+    onSignOut: () => void;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ activeView, onViewChange }) => {
+const Sidebar: React.FC<SidebarProps> = ({ activeView, onViewChange, session, onSignOut }) => {
     const { t, i18n } = useTranslation();
     const [isDark, setIsDark] = useState(false);
 
@@ -35,7 +38,6 @@ const Sidebar: React.FC<SidebarProps> = ({ activeView, onViewChange }) => {
     const navItems = [
         { id: 'HOME', icon: Home, label: t('sidebar.home') },
         { id: 'RECENTS', icon: Clock, label: t('sidebar.recents') },
-        { id: 'TEMPLATES', icon: LayoutTemplate, label: t('sidebar.templates') }, // Placeholder
         { id: 'SETTINGS', icon: Settings, label: t('sidebar.settings') },   // Placeholder
     ];
 
@@ -100,13 +102,32 @@ const Sidebar: React.FC<SidebarProps> = ({ activeView, onViewChange }) => {
                     </div>
                 </button>
 
-                <div className="hidden lg:flex items-center gap-3 px-3 py-2">
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-brand-500 to-purple-500"></div>
-                    <div className="flex flex-col">
-                        <span className="text-sm font-bold text-gray-900 dark:text-white">Pro Plan</span>
-                        <span className="text-xs text-gray-500 dark:text-gray-400">sammac.eth</span>
+                {session && (
+                    <div className="pt-4 border-t border-gray-100 dark:border-gray-800">
+                        <div className="flex items-center justify-between group">
+                            <div className="flex items-center gap-3 px-2 overflow-hidden">
+                                <div className="w-8 h-8 rounded-full bg-black dark:bg-white flex items-center justify-center flex-shrink-0">
+                                    <UserIcon size={16} className="text-white dark:text-black" />
+                                </div>
+                                <div className="hidden lg:flex flex-col min-w-0">
+                                    <span className="text-xs font-bold text-gray-900 dark:text-white truncate">
+                                        {session.user?.email?.split('@')[0]}
+                                    </span>
+                                    <span className="text-[10px] text-gray-500 dark:text-gray-400 truncate">
+                                        {session.user?.email}
+                                    </span>
+                                </div>
+                            </div>
+                            <button
+                                onClick={onSignOut}
+                                className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-all"
+                                title="Sign Out"
+                            >
+                                <LogOut size={18} />
+                            </button>
+                        </div>
                     </div>
-                </div>
+                )}
             </div>
         </aside>
     );
